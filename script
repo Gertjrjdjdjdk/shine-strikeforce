@@ -1,0 +1,2197 @@
+--[[
+	shine :: Strike Force
+	UI / СЃС‚РёР»СЊ: shine (Gertjrjdjdjdk) вЂ” С‚С‘РјРЅРѕРµ РЅРµРѕРЅРѕРІРѕРµ СЃС‚РµРєР»Рѕ, 4 С‚РµРјС‹, Alt
+	РњРѕРґСѓР»Рё: Aim, ESP, Skin Changer (Р»РѕРєР°Р»СЊРЅРѕ), Anti-AFK
+	РљР»РёРµРЅС‚СЃРєРёР№ СЃРєСЂРёРїС‚: ESP РІРёРґРёС‚ С‚РѕР»СЊРєРѕ СЂРµРїР»РёС†РёСЂРѕРІР°РЅРЅС‹Рµ РѕР±СЉРµРєС‚С‹,
+	Skin Changer РјРµРЅСЏРµС‚ РѕСЂСѓР¶РёРµ РўРћР›Р¬РљРћ Сѓ С‚РµР±СЏ, Aim РґРІРёРіР°РµС‚ РєР°РјРµСЂСѓ.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local lp = Players.LocalPlayer
+local playerGui = lp:WaitForChild("PlayerGui")
+local uiParent = (gethui and gethui()) or playerGui
+local ws = workspace
+
+for _, nm in ipairs({ "ShineGlass", "ShineSplash", "ShineFov" }) do
+	local old = uiParent:FindFirstChild(nm)
+	if old then
+		old:Destroy()
+	end
+end
+
+local DISCORD_URL = "https://discord.gg/Y8vExTwwQ"
+
+local THEMES = {
+	crimson = {
+		name = "Crimson Ascension",
+		bg = Color3.fromRGB(14, 9, 12),
+		sd = Color3.fromRGB(9, 5, 8),
+		cd = Color3.fromRGB(26, 14, 18),
+		cdHv = Color3.fromRGB(36, 18, 24),
+		cdOn = Color3.fromRGB(46, 16, 22),
+		br = Color3.fromRGB(165, 28, 35),
+		rd = Color3.fromRGB(235, 34, 44),
+		glow = Color3.fromRGB(255, 75, 85),
+		tx = Color3.fromRGB(255, 245, 247),
+		sb = Color3.fromRGB(210, 160, 168),
+		g1 = Color3.fromRGB(48, 12, 18),
+		g2 = Color3.fromRGB(36, 10, 15),
+		snow = false
+	},
+	newyear = {
+		name = "New Year Snow",
+		bg = Color3.fromRGB(14, 22, 34),
+		sd = Color3.fromRGB(10, 16, 26),
+		cd = Color3.fromRGB(22, 34, 52),
+		cdHv = Color3.fromRGB(30, 46, 70),
+		cdOn = Color3.fromRGB(34, 62, 92),
+		br = Color3.fromRGB(120, 185, 235),
+		rd = Color3.fromRGB(95, 195, 255),
+		glow = Color3.fromRGB(215, 245, 255),
+		tx = Color3.fromRGB(248, 252, 255),
+		sb = Color3.fromRGB(175, 215, 242),
+		g1 = Color3.fromRGB(28, 52, 82),
+		g2 = Color3.fromRGB(20, 38, 62),
+		snow = true
+	},
+	violet = {
+		name = "Midnight Violet",
+		bg = Color3.fromRGB(14, 10, 22),
+		sd = Color3.fromRGB(10, 7, 16),
+		cd = Color3.fromRGB(25, 18, 38),
+		cdHv = Color3.fromRGB(35, 25, 52),
+		cdOn = Color3.fromRGB(48, 28, 72),
+		br = Color3.fromRGB(135, 75, 215),
+		rd = Color3.fromRGB(165, 95, 255),
+		glow = Color3.fromRGB(205, 150, 255),
+		tx = Color3.fromRGB(248, 242, 255),
+		sb = Color3.fromRGB(190, 165, 225),
+		g1 = Color3.fromRGB(42, 20, 68),
+		g2 = Color3.fromRGB(30, 15, 50),
+		snow = false
+	},
+	emerald = {
+		name = "Emerald Matrix",
+		bg = Color3.fromRGB(9, 16, 13),
+		sd = Color3.fromRGB(6, 11, 9),
+		cd = Color3.fromRGB(15, 28, 22),
+		cdHv = Color3.fromRGB(22, 40, 32),
+		cdOn = Color3.fromRGB(22, 52, 38),
+		br = Color3.fromRGB(32, 150, 95),
+		rd = Color3.fromRGB(42, 210, 130),
+		glow = Color3.fromRGB(115, 255, 185),
+		tx = Color3.fromRGB(240, 255, 248),
+		sb = Color3.fromRGB(155, 210, 185),
+		g1 = Color3.fromRGB(16, 48, 34),
+		g2 = Color3.fromRGB(12, 36, 26),
+		snow = false
+	}
+}
+
+local curThemeKey = "crimson"
+local T = THEMES[curThemeKey]
+
+local state = {
+	aim = false,
+	aimKey = "E",
+	fov = 220,
+	smooth = 6,
+	part = "Head",
+	teamCheck = true,
+	wallCheck = false,
+	predict = true,
+	showFov = true,
+
+	esp = false,
+	espBox = true,
+	espName = true,
+	espDist = true,
+	espHealth = true,
+	espTeam = true,
+
+	skin = false,
+	preset = "Crimson",
+	texture = "",
+
+	afk = true
+}
+local cfg = state
+
+local conns = {}
+local function watch(c)
+	table.insert(conns, c)
+	return c
+end
+
+local themeHooks = {}
+local layoutN = 0
+
+local switchTab
+local applyTheme
+
+local function applyHandwrittenFont(label, isBold)
+	label.Font = Enum.Font.GothamMedium
+	pcall(function()
+		label.FontFace = Font.new(
+			"rbxasset://fonts/families/Caveat.json",
+			isBold and Enum.FontWeight.Bold or Enum.FontWeight.SemiBold,
+			Enum.FontStyle.Normal
+		)
+	end)
+end
+
+local function mkText(parent, size, pos, txt, txtSize, color, bold, align)
+	local l = Instance.new("TextLabel")
+	l.Size = size
+	l.Position = pos
+	l.BackgroundTransparency = 1
+	l.Text = txt
+	l.TextSize = txtSize
+	l.TextColor3 = color
+	l.TextXAlignment = align or Enum.TextXAlignment.Left
+	l.ZIndex = 8
+	l.Parent = parent
+	applyHandwrittenFont(l, bold)
+	return l
+end
+
+local function createDiscordLogo(parent, mainColor, eyeColor, baseZ)
+	local z = baseZ or 6
+	local wrap = Instance.new("Frame")
+	wrap.Size = UDim2.new(0, 20, 0, 16)
+	wrap.Position = UDim2.new(0.5, -10, 0.5, -8)
+	wrap.BackgroundColor3 = mainColor
+	wrap.BorderSizePixel = 0
+	wrap.ZIndex = z
+	wrap.Parent = parent
+	Instance.new("UICorner", wrap).CornerRadius = UDim.new(0, 6)
+
+	local earL = Instance.new("Frame")
+	earL.Size = UDim2.new(0.24, 0, 0.35, 0)
+	earL.Position = UDim2.new(0.12, 0, -0.14, 0)
+	earL.Rotation = -12
+	earL.BackgroundColor3 = mainColor
+	earL.BorderSizePixel = 0
+	earL.ZIndex = z
+	earL.Parent = wrap
+	Instance.new("UICorner", earL).CornerRadius = UDim.new(1, 0)
+
+	local earR = Instance.new("Frame")
+	earR.Size = UDim2.new(0.24, 0, 0.35, 0)
+	earR.Position = UDim2.new(0.64, 0, -0.14, 0)
+	earR.Rotation = 12
+	earR.BackgroundColor3 = mainColor
+	earR.BorderSizePixel = 0
+	earR.ZIndex = z
+	earR.Parent = wrap
+	Instance.new("UICorner", earR).CornerRadius = UDim.new(1, 0)
+
+	local legL = Instance.new("Frame")
+	legL.Size = UDim2.new(0.26, 0, 0.36, 0)
+	legL.Position = UDim2.new(0.08, 0, 0.78, 0)
+	legL.Rotation = 14
+	legL.BackgroundColor3 = mainColor
+	legL.BorderSizePixel = 0
+	legL.ZIndex = z
+	legL.Parent = wrap
+	Instance.new("UICorner", legL).CornerRadius = UDim.new(1, 0)
+
+	local legR = Instance.new("Frame")
+	legR.Size = UDim2.new(0.26, 0, 0.36, 0)
+	legR.Position = UDim2.new(0.66, 0, 0.78, 0)
+	legR.Rotation = -14
+	legR.BackgroundColor3 = mainColor
+	legR.BorderSizePixel = 0
+	legR.ZIndex = z
+	legR.Parent = wrap
+	Instance.new("UICorner", legR).CornerRadius = UDim.new(1, 0)
+
+	local eyeL = Instance.new("Frame")
+	eyeL.Size = UDim2.new(0.22, 0, 0.32, 0)
+	eyeL.Position = UDim2.new(0.22, 0, 0.36, 0)
+	eyeL.BackgroundColor3 = eyeColor
+	eyeL.BorderSizePixel = 0
+	eyeL.ZIndex = z + 2
+	eyeL.Parent = wrap
+	Instance.new("UICorner", eyeL).CornerRadius = UDim.new(1, 0)
+
+	local eyeR = Instance.new("Frame")
+	eyeR.Size = UDim2.new(0.22, 0, 0.32, 0)
+	eyeR.Position = UDim2.new(0.56, 0, 0.36, 0)
+	eyeR.BackgroundColor3 = eyeColor
+	eyeR.BorderSizePixel = 0
+	eyeR.ZIndex = z + 2
+	eyeR.Parent = wrap
+	Instance.new("UICorner", eyeR).CornerRadius = UDim.new(1, 0)
+
+	return wrap, { wrap, earL, earR, legL, legR }, { eyeL, eyeR }
+end
+
+local function createSettingsLogo(parent, mainColor, eyeColor, baseZ)
+	local z = baseZ or 6
+	local wrap = Instance.new("Frame")
+	wrap.Size = UDim2.new(0, 16, 0, 16)
+	wrap.Position = UDim2.new(0.5, -8, 0.5, -8)
+	wrap.BackgroundColor3 = mainColor
+	wrap.BorderSizePixel = 0
+	wrap.ZIndex = z
+	wrap.Parent = parent
+	Instance.new("UICorner", wrap).CornerRadius = UDim.new(1, 0)
+
+	local hole = Instance.new("Frame")
+	hole.Size = UDim2.new(0, 7, 0, 7)
+	hole.Position = UDim2.new(0.5, -3.5, 0.5, -3.5)
+	hole.BackgroundColor3 = eyeColor
+	hole.BorderSizePixel = 0
+	hole.ZIndex = z + 1
+	hole.Parent = wrap
+	Instance.new("UICorner", hole).CornerRadius = UDim.new(1, 0)
+
+	return { wrap }, hole
+end
+
+local dirChunks = {
+	"Volume in drive C is SHINE_OS [8A4F]",
+	"Directory of C:\\Windows\\System32\\shine",
+	"04.12.2026 16:09 <DIR> . [0x7FF8A1]",
+	"04.12.2026 16:09 <DIR> .. [0x7FF8A2]",
+	"04.12.2026 16:09 148,992 shine_core.sys",
+	"04.12.2026 16:09 64,512 strike_hook_x64.dll",
+	"Directory of C:\\Shine\\StrikeForce\\Core",
+	"04.12.2026 16:09 32,768 aim_solver.bin",
+	"04.12.2026 16:09 19,456 esp_resolver.dat",
+	"04.12.2026 16:09 512,000 glass_render.pak",
+	"14 File(s) 1,842,920 bytes | 0 Error(s)"
+}
+
+local function buildSectorText(seed)
+	local rows = {}
+	for r = 1, 18 do
+		local lineParts = {}
+		for c = 1, 5 do
+			local idx = ((r + c + seed) % #dirChunks) + 1
+			table.insert(lineParts, dirChunks[idx] .. string.format(" [0x%04X]", (r * 37 + c * 91 + seed * 13) % 65535))
+		end
+		table.insert(rows, table.concat(lineParts, " | "))
+	end
+	return table.concat(rows, "\n")
+end
+
+local function playSplash(mainText, onDone)
+	local spGui = Instance.new("ScreenGui")
+	spGui.Name = "ShineSplash"
+	spGui.IgnoreGuiInset = true
+	spGui.DisplayOrder = 999
+	spGui.Parent = uiParent
+
+	local overlay = Instance.new("Frame")
+	overlay.Size = UDim2.new(1, 0, 1, 0)
+	overlay.BackgroundColor3 = Color3.fromRGB(5, 1, 2)
+	overlay.BackgroundTransparency = 1
+	overlay.ClipsDescendants = true
+	overlay.Parent = spGui
+
+	local sectors = {}
+	for sec = 1, 4 do
+		local wall = Instance.new("TextLabel")
+		wall.Size = UDim2.new(1, 30, 0.25, 0)
+		wall.Position = UDim2.new(0, -10, (sec - 1) * 0.25, 0)
+		wall.BackgroundTransparency = 1
+		wall.Font = Enum.Font.Code
+		wall.TextSize = 17
+		wall.LineHeight = 1.15
+		wall.TextWrapped = false
+		wall.ClipsDescendants = true
+		wall.TextXAlignment = Enum.TextXAlignment.Left
+		wall.TextYAlignment = Enum.TextYAlignment.Top
+		wall.TextColor3 = Color3.fromRGB(205, 26, 28)
+		wall.TextTransparency = 1
+		wall.Text = buildSectorText(sec)
+		wall.ZIndex = 2
+		wall.Parent = overlay
+
+		local wallGrad = Instance.new("UIGradient")
+		wallGrad.Rotation = 35
+		wallGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(130, 16, 18)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 35, 35)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 14, 16))
+		})
+		wallGrad.Parent = wall
+
+		table.insert(sectors, wall)
+	end
+
+	local textPlate = Instance.new("Frame")
+	textPlate.Size = UDim2.new(0.82, 0, 0, 125)
+	textPlate.Position = UDim2.new(0.09, 0, 0.5, -62)
+	textPlate.BackgroundColor3 = Color3.fromRGB(6, 2, 3)
+	textPlate.BackgroundTransparency = 1
+	textPlate.BorderSizePixel = 0
+	textPlate.ZIndex = 6
+	textPlate.Parent = overlay
+	Instance.new("UICorner", textPlate).CornerRadius = UDim.new(0, 18)
+
+	local mainLabel = Instance.new("TextLabel")
+	mainLabel.Size = UDim2.new(0.96, 0, 0, 115)
+	mainLabel.Position = UDim2.new(0.02, 0, 0.5, -57)
+	mainLabel.BackgroundTransparency = 1
+	mainLabel.Text = mainText
+	mainLabel.TextSize = 64
+	mainLabel.TextColor3 = Color3.new(1, 1, 1)
+	mainLabel.MaxVisibleGraphemes = 0
+	mainLabel.ZIndex = 10
+	mainLabel.Parent = overlay
+	applyHandwrittenFont(mainLabel, true)
+
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 4, 4)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(210, 22, 22)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 70))
+	})
+	grad.Parent = mainLabel
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(240, 35, 35)
+	stroke.Thickness = 2.2
+	stroke.Transparency = 1
+	stroke.Parent = mainLabel
+
+	local runningDir = true
+	task.spawn(function()
+		local step = 5
+		while runningDir and spGui.Parent do
+			for idx, wall in ipairs(sectors) do
+				wall.Text = buildSectorText(step + idx)
+			end
+			step = step + 1
+			task.wait(0.05)
+		end
+	end)
+
+	task.spawn(function()
+		pcall(function()
+			TweenService:Create(overlay, TweenInfo.new(0.3), { BackgroundTransparency = 0.08 }):Play()
+			for _, wall in ipairs(sectors) do
+				TweenService:Create(wall, TweenInfo.new(0.3), { TextTransparency = 0.12 }):Play()
+			end
+			TweenService:Create(textPlate, TweenInfo.new(0.3), { BackgroundTransparency = 0.25 }):Play()
+			TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 0.1 }):Play()
+		end)
+		local totalChars = utf8.len(mainText) or #mainText
+		for i = 1, totalChars do
+			mainLabel.MaxVisibleGraphemes = i
+			task.wait(0.04)
+		end
+		mainLabel.MaxVisibleGraphemes = -1
+		task.wait(0.95)
+		runningDir = false
+		pcall(function()
+			TweenService:Create(overlay, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+			for _, wall in ipairs(sectors) do
+				TweenService:Create(wall, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
+			end
+			TweenService:Create(textPlate, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(mainLabel, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		end)
+		task.wait(0.38)
+		if spGui then
+			spGui:Destroy()
+		end
+		if onDone then
+			onDone()
+		end
+	end)
+end
+
+--[[PART2]]
+
+local s = Instance.new("ScreenGui")
+s.Name = "ShineGlass"
+s.ResetOnSpawn = false
+s.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+s.DisplayOrder = 50
+s.Parent = uiParent
+
+local fullSz = UDim2.new(0.86, 0, 0.82, 0)
+local fullPos = UDim2.new(0.07, 0, 0.09, 0)
+local miniSz = UDim2.new(0, 425, 0, 345)
+local miniPos = UDim2.new(0.04, 0, 0.18, 0)
+local mode = "mini"
+local prevMode = "mini"
+local activeTab = "aim"
+
+local f = Instance.new("Frame")
+f.Size = miniSz
+f.Position = miniPos
+f.BackgroundColor3 = T.bg
+f.BackgroundTransparency = 0.10
+f.Active = true
+f.Draggable = true
+f.ClipsDescendants = true
+f.Visible = false
+f.ZIndex = 1
+f.Parent = s
+Instance.new("UICorner", f).CornerRadius = UDim.new(0, 14)
+
+local fGrad = Instance.new("UIGradient")
+fGrad.Rotation = 135
+fGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, T.g1),
+	ColorSequenceKeypoint.new(0.5, T.bg),
+	ColorSequenceKeypoint.new(1, T.g2)
+})
+fGrad.Parent = f
+
+local fSt = Instance.new("UIStroke")
+fSt.Color = Color3.new(1, 1, 1)
+fSt.Transparency = 0.10
+fSt.Thickness = 1.6
+fSt.Parent = f
+
+local borderGrad = Instance.new("UIGradient")
+borderGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, T.glow),
+	ColorSequenceKeypoint.new(0.35, T.rd),
+	ColorSequenceKeypoint.new(0.7, T.bg),
+	ColorSequenceKeypoint.new(1, T.glow)
+})
+borderGrad.Parent = fSt
+
+local snowDecor = Instance.new("Frame")
+snowDecor.Size = UDim2.new(1, 0, 1, 0)
+snowDecor.BackgroundTransparency = 1
+snowDecor.Visible = false
+snowDecor.ZIndex = 4
+snowDecor.Parent = f
+
+local topSnowCap = Instance.new("Frame")
+topSnowCap.Size = UDim2.new(1, 0, 0, 5)
+topSnowCap.BackgroundColor3 = Color3.fromRGB(235, 248, 255)
+topSnowCap.BackgroundTransparency = 0.15
+topSnowCap.BorderSizePixel = 0
+topSnowCap.ZIndex = 4
+topSnowCap.Parent = snowDecor
+
+local botSnowDrift = Instance.new("Frame")
+botSnowDrift.Size = UDim2.new(1, 0, 0, 10)
+botSnowDrift.Position = UDim2.new(0, 0, 1, -8)
+botSnowDrift.BackgroundColor3 = Color3.fromRGB(230, 246, 255)
+botSnowDrift.BackgroundTransparency = 0.25
+botSnowDrift.BorderSizePixel = 0
+botSnowDrift.ZIndex = 4
+botSnowDrift.Parent = snowDecor
+Instance.new("UICorner", botSnowDrift).CornerRadius = UDim.new(1, 0)
+
+local particleLayer = Instance.new("Frame")
+particleLayer.Size = UDim2.new(1, 0, 1, 0)
+particleLayer.BackgroundTransparency = 1
+particleLayer.ClipsDescendants = true
+particleLayer.ZIndex = 2
+particleLayer.Parent = f
+
+task.spawn(function()
+	while s and s.Parent do
+		if f.Visible and mode ~= "collapsed" then
+			if T.snow then
+				local flake = Instance.new("TextLabel")
+				flake.Size = UDim2.new(0, 14, 0, 14)
+				flake.Position = UDim2.new(math.random(14, 96) / 100, 0, -0.05, 0)
+				flake.BackgroundTransparency = 1
+				flake.Text = (math.random(1, 2) == 1) and "*" or "вЂў"
+				flake.Font = Enum.Font.GothamBold
+				flake.TextSize = math.random(12, 18)
+				flake.TextColor3 = Color3.fromRGB(235, 248, 255)
+				flake.TextTransparency = 0.2
+				flake.ZIndex = 2
+				flake.Parent = particleLayer
+				local dur = math.random(28, 45) / 10
+				local drift = math.random(-8, 8) / 100
+				TweenService:Create(flake, TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+					Position = UDim2.new(flake.Position.X.Scale + drift, 0, 1.05, 0),
+					Rotation = math.random(-180, 180),
+					TextTransparency = 0.95
+				}):Play()
+				task.delay(dur, function()
+					if flake then
+						flake:Destroy()
+					end
+				end)
+			else
+				local ember = Instance.new("Frame")
+				local sz = math.random(3, 6)
+				ember.Size = UDim2.new(0, sz, 0, sz)
+				ember.Position = UDim2.new(math.random(14, 96) / 100, 0, 1.02, 0)
+				ember.BackgroundColor3 = (math.random(1, 2) == 1) and T.rd or T.glow
+				ember.BackgroundTransparency = 0.35
+				ember.BorderSizePixel = 0
+				ember.ZIndex = 2
+				ember.Parent = particleLayer
+				Instance.new("UICorner", ember).CornerRadius = UDim.new(1, 0)
+				local dur = math.random(26, 42) / 10
+				TweenService:Create(ember, TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+					Position = UDim2.new(ember.Position.X.Scale + math.random(-5, 5) / 100, 0, -0.05, 0),
+					BackgroundTransparency = 1
+				}):Play()
+				task.delay(dur, function()
+					if ember then
+						ember:Destroy()
+					end
+				end)
+			end
+		end
+		task.wait(T.snow and 0.16 or 0.28)
+	end
+end)
+
+local topLine = Instance.new("Frame")
+topLine.Size = UDim2.new(1, -58, 0, 1)
+topLine.Position = UDim2.new(0, 58, 0, 40)
+topLine.BackgroundColor3 = T.rd
+topLine.BackgroundTransparency = 0.45
+topLine.BorderSizePixel = 0
+topLine.ZIndex = 5
+topLine.Parent = f
+
+local sd = Instance.new("Frame")
+sd.Size = UDim2.new(0, 58, 1, 0)
+sd.BackgroundColor3 = T.sd
+sd.BackgroundTransparency = 0.06
+sd.BorderSizePixel = 0
+sd.ZIndex = 5
+sd.Parent = f
+
+local sdLine = Instance.new("Frame")
+sdLine.Size = UDim2.new(0, 1, 1, 0)
+sdLine.Position = UDim2.new(1, -1, 0, 0)
+sdLine.BackgroundColor3 = T.rd
+sdLine.BackgroundTransparency = 0.55
+sdLine.BorderSizePixel = 0
+sdLine.ZIndex = 6
+sdLine.Parent = sd
+
+local lgBox = Instance.new("Frame")
+lgBox.Size = UDim2.new(0, 38, 0, 34)
+lgBox.Position = UDim2.new(0.5, -19, 0, 6)
+lgBox.BackgroundColor3 = T.cdOn
+lgBox.BackgroundTransparency = 0.1
+lgBox.ZIndex = 6
+lgBox.Parent = sd
+Instance.new("UICorner", lgBox).CornerRadius = UDim.new(0, 9)
+
+local lgSt = Instance.new("UIStroke")
+lgSt.Color = T.rd
+lgSt.Transparency = 0.25
+lgSt.Parent = lgBox
+
+local lg = Instance.new("TextLabel")
+lg.Size = UDim2.new(1, 0, 1, 0)
+lg.BackgroundTransparency = 1
+lg.Text = "S"
+lg.TextSize = 28
+lg.TextColor3 = T.glow
+lg.ZIndex = 7
+lg.Parent = lgBox
+applyHandwrittenFont(lg, true)
+
+local tabIndicator = Instance.new("Frame")
+tabIndicator.Size = UDim2.new(0, 3, 0, 24)
+tabIndicator.Position = UDim2.new(0, 2, 0, 59)
+tabIndicator.BackgroundColor3 = T.glow
+tabIndicator.BorderSizePixel = 0
+tabIndicator.ZIndex = 7
+tabIndicator.Parent = sd
+Instance.new("UICorner", tabIndicator).CornerRadius = UDim.new(1, 0)
+
+local function makeSideTab(yPos)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 38, 0, 38)
+	btn.Position = UDim2.new(0.5, -19, 0, yPos)
+	btn.BackgroundColor3 = T.cd
+	btn.BackgroundTransparency = 0.1
+	btn.Text = ""
+	btn.AutoButtonColor = false
+	btn.ZIndex = 6
+	btn.Parent = sd
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 9)
+	local st = Instance.new("UIStroke")
+	st.Color = T.br
+	st.Transparency = 0.35
+	st.Parent = btn
+	return btn, st
+end
+
+local dot = Instance.new("Frame")
+dot.Size = UDim2.new(0, 10, 0, 10)
+dot.Position = UDim2.new(0.5, -5, 1, -18)
+dot.BackgroundColor3 = T.glow
+dot.ZIndex = 7
+dot.Parent = sd
+Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+local tl = Instance.new("TextLabel")
+tl.Size = UDim2.new(0, 150, 0, 40)
+tl.Position = UDim2.new(0, 70, 0, 0)
+tl.BackgroundTransparency = 1
+tl.Text = "shine"
+tl.TextSize = 23
+tl.TextColor3 = T.tx
+tl.TextXAlignment = Enum.TextXAlignment.Left
+tl.ZIndex = 6
+tl.Parent = f
+applyHandwrittenFont(tl, true)
+
+local badgeFrame = Instance.new("Frame")
+badgeFrame.Size = UDim2.new(0, 128, 0, 20)
+badgeFrame.Position = UDim2.new(0, 124, 0, 10)
+badgeFrame.BackgroundColor3 = T.cdOn
+badgeFrame.BackgroundTransparency = 0.1
+badgeFrame.ZIndex = 6
+badgeFrame.Parent = f
+Instance.new("UICorner", badgeFrame).CornerRadius = UDim.new(0, 6)
+
+local badgeSt = Instance.new("UIStroke")
+badgeSt.Color = T.rd
+badgeSt.Transparency = 0.25
+badgeSt.Parent = badgeFrame
+
+local badgeTxt = Instance.new("TextLabel")
+badgeTxt.Size = UDim2.new(1, 0, 1, 0)
+badgeTxt.BackgroundTransparency = 1
+badgeTxt.Text = "STRIKE FORCE"
+badgeTxt.Font = Enum.Font.GothamBold
+badgeTxt.TextSize = 10
+badgeTxt.TextColor3 = T.glow
+badgeTxt.ZIndex = 7
+badgeTxt.Parent = badgeFrame
+
+local topBtns = {}
+local function mkTop(txt, xOff, col)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 24, 0, 24)
+	b.Position = UDim2.new(1, xOff, 0, 8)
+	b.BackgroundColor3 = T.cd
+	b.BackgroundTransparency = 0.1
+	b.Text = txt
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 12
+	b.TextColor3 = col
+	b.ZIndex = 7
+	b.Parent = f
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	local bst = Instance.new("UIStroke")
+	bst.Color = T.br
+	bst.Transparency = 0.4
+	bst.Parent = b
+	table.insert(topBtns, { btn = b, st = bst })
+	return b
+end
+local colBtn = mkTop("-", -88, T.tx)
+local szBtn = mkTop("[]", -60, T.tx)
+local xb = mkTop("X", -32, T.rd)
+
+local stL = Instance.new("TextLabel")
+stL.Size = UDim2.new(1, -180, 0, 26)
+stL.Position = UDim2.new(0, 70, 1, -28)
+stL.BackgroundTransparency = 1
+stL.Text = "status: ready [Alt]"
+stL.TextSize = 18
+stL.TextColor3 = T.sb
+stL.TextXAlignment = Enum.TextXAlignment.Left
+stL.ZIndex = 6
+stL.Parent = f
+applyHandwrittenFont(stL, false)
+
+local userTag = Instance.new("TextLabel")
+userTag.Size = UDim2.new(0, 105, 0, 26)
+userTag.Position = UDim2.new(1, -115, 1, -28)
+userTag.BackgroundTransparency = 1
+userTag.Text = "@" .. lp.Name
+userTag.TextSize = 16
+userTag.TextColor3 = T.glow
+userTag.TextXAlignment = Enum.TextXAlignment.Right
+userTag.TextTruncate = Enum.TextTruncate.AtEnd
+userTag.ZIndex = 6
+userTag.Parent = f
+applyHandwrittenFont(userTag, true)
+
+local function setStatus(txt)
+	stL.Text = "status: " .. txt
+end
+
+local fovGui = Instance.new("ScreenGui")
+fovGui.Name = "ShineFov"
+fovGui.IgnoreGuiInset = true
+fovGui.ResetOnSpawn = false
+fovGui.DisplayOrder = 40
+fovGui.Parent = uiParent
+
+local fovRing = Instance.new("Frame")
+fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
+fovRing.Position = UDim2.new(0.5, 0, 0.5, 0)
+fovRing.Size = UDim2.new(0, 440, 0, 440)
+fovRing.BackgroundTransparency = 1
+fovRing.Visible = false
+fovRing.ZIndex = 1
+fovRing.Parent = fovGui
+Instance.new("UICorner", fovRing).CornerRadius = UDim.new(1, 0)
+
+local fovStroke = Instance.new("UIStroke")
+fovStroke.Thickness = 1.5
+fovStroke.Color = T.glow
+fovStroke.Transparency = 0.35
+fovStroke.Parent = fovRing
+
+--[[PART3]]
+
+local toggleRefreshers = {}
+local actions = {}
+
+local function newPage()
+	local pg = Instance.new("ScrollingFrame")
+	pg.Size = UDim2.new(1, -76, 1, -84)
+	pg.Position = UDim2.new(0, 68, 0, 46)
+	pg.BackgroundTransparency = 1
+	pg.BorderSizePixel = 0
+	pg.ScrollBarThickness = 3
+	pg.ScrollBarImageColor3 = T.rd
+	pg.CanvasSize = UDim2.new(0, 0, 0, 0)
+	pg.Visible = false
+	pg.ZIndex = 6
+	pg.Parent = f
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingRight = UDim.new(0, 6)
+	pad.PaddingTop = UDim.new(0, 2)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.Parent = pg
+
+	local lst = Instance.new("UIListLayout")
+	lst.Padding = UDim.new(0, 8)
+	lst.SortOrder = Enum.SortOrder.LayoutOrder
+	lst.Parent = pg
+	lst:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		pg.CanvasSize = UDim2.new(0, 0, 0, lst.AbsoluteContentSize.Y + 12)
+	end)
+
+	table.insert(themeHooks, function()
+		pg.ScrollBarImageColor3 = T.rd
+	end)
+	return pg
+end
+
+local function card(parent, h, clickable)
+	local c = Instance.new(clickable and "TextButton" or "Frame")
+	c.Size = UDim2.new(1, 0, 0, h)
+	c.BackgroundColor3 = T.cd
+	c.BackgroundTransparency = 0.08
+	c.BorderSizePixel = 0
+	c.AutoButtonColor = false
+	c.Text = ""
+	c.ZIndex = 7
+	c.LayoutOrder = layoutN
+	layoutN = layoutN + 1
+	c.Parent = parent
+	Instance.new("UICorner", c).CornerRadius = UDim.new(0, 10)
+
+	local st = Instance.new("UIStroke")
+	st.Color = T.br
+	st.Transparency = 0.4
+	st.Thickness = 1.1
+	st.Parent = c
+
+	table.insert(themeHooks, function()
+		st.Color = T.br
+	end)
+
+	if clickable then
+		c.MouseEnter:Connect(function()
+			TweenService:Create(c, TweenInfo.new(0.15), { BackgroundColor3 = T.cdHv }):Play()
+		end)
+		c.MouseLeave:Connect(function()
+			TweenService:Create(c, TweenInfo.new(0.15), { BackgroundColor3 = T.cd }):Play()
+		end)
+	end
+	return c, st
+end
+
+local function addHeader(page, txt)
+	local l = mkText(page, UDim2.new(1, 0, 0, 18), UDim2.new(0, 2, 0, 0), txt, 14, T.sb, true)
+	l.LayoutOrder = layoutN
+	layoutN = layoutN + 1
+	table.insert(themeHooks, function()
+		l.TextColor3 = T.sb
+	end)
+	return l
+end
+
+local function addToggle(page, key, title, desc, cb)
+	local r, st = card(page, 54, true)
+	local l1 = mkText(r, UDim2.new(1, -64, 0, 22), UDim2.new(0, 12, 0, 5), title, 19, T.tx, true)
+	local l2 = mkText(r, UDim2.new(1, -64, 0, 18), UDim2.new(0, 12, 0, 28), desc or "", 14, T.sb, false)
+
+	local pl = Instance.new("Frame")
+	pl.Size = UDim2.new(0, 40, 0, 20)
+	pl.Position = UDim2.new(1, -50, 0.5, -10)
+	pl.BackgroundColor3 = T.sd
+	pl.ZIndex = 8
+	pl.Parent = r
+	Instance.new("UICorner", pl).CornerRadius = UDim.new(1, 0)
+
+	local dt = Instance.new("Frame")
+	dt.Size = UDim2.new(0, 15, 0, 15)
+	dt.Position = UDim2.new(0, 2.5, 0.5, -7.5)
+	dt.BackgroundColor3 = Color3.new(1, 1, 1)
+	dt.ZIndex = 9
+	dt.Parent = pl
+	Instance.new("UICorner", dt).CornerRadius = UDim.new(1, 0)
+
+	local function refresh()
+		local v = cfg[key] and true or false
+		r.BackgroundColor3 = v and T.cdOn or T.cd
+		st.Color = v and T.glow or T.br
+		st.Transparency = v and 0.12 or 0.4
+		l1.TextColor3 = T.tx
+		l2.TextColor3 = T.sb
+		pl.BackgroundColor3 = v and T.rd or T.sd
+		dt.Position = v and UDim2.new(1, -17.5, 0.5, -7.5) or UDim2.new(0, 2.5, 0.5, -7.5)
+	end
+
+	table.insert(themeHooks, refresh)
+	toggleRefreshers[key] = refresh
+	refresh()
+
+	r.MouseEnter:Connect(function()
+		if not cfg[key] then
+			TweenService:Create(r, TweenInfo.new(0.15), { BackgroundColor3 = T.cdHv }):Play()
+		end
+	end)
+	r.MouseLeave:Connect(function()
+		if not cfg[key] then
+			TweenService:Create(r, TweenInfo.new(0.15), { BackgroundColor3 = T.cd }):Play()
+		end
+	end)
+
+	r.MouseButton1Click:Connect(function()
+		cfg[key] = not cfg[key]
+		local v = cfg[key]
+		if cb then
+			cb(v)
+		end
+		TweenService:Create(dt, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Position = v and UDim2.new(1, -17.5, 0.5, -7.5) or UDim2.new(0, 2.5, 0.5, -7.5)
+		}):Play()
+		TweenService:Create(pl, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			BackgroundColor3 = v and T.rd or T.sd
+		}):Play()
+		TweenService:Create(r, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			BackgroundColor3 = v and T.cdOn or T.cd
+		}):Play()
+		TweenService:Create(st, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Color = v and T.glow or T.br,
+			Transparency = v and 0.12 or 0.4
+		}):Play()
+		setStatus(v and ("on -> " .. title) or ("off -> " .. title))
+	end)
+	return r
+end
+
+local function addSlider(page, key, title, minV, maxV, stepV, suffix, cb)
+	local r = card(page, 60)
+	r.Active = true
+	local l1 = mkText(r, UDim2.new(1, -96, 0, 22), UDim2.new(0, 12, 0, 4), title, 18, T.tx, true)
+	local valL = mkText(r, UDim2.new(0, 78, 0, 22), UDim2.new(1, -90, 0, 4), "", 16, T.glow, true, Enum.TextXAlignment.Right)
+
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.new(1, -24, 0, 8)
+	bar.Position = UDim2.new(0, 12, 1, -18)
+	bar.BackgroundColor3 = T.sd
+	bar.BorderSizePixel = 0
+	bar.Active = true
+	bar.ZIndex = 8
+	bar.Parent = r
+	Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new(0, 0, 1, 0)
+	fill.BackgroundColor3 = T.rd
+	fill.BorderSizePixel = 0
+	fill.ZIndex = 8
+	fill.Parent = bar
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.new(0, 12, 0, 12)
+	knob.BackgroundColor3 = T.glow
+	knob.ZIndex = 9
+	knob.Parent = r
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+	local function paint()
+		local span = maxV - minV
+		local a = 0
+		if span > 0 then
+			a = (cfg[key] - minV) / span
+		end
+		a = math.clamp(a, 0, 1)
+		fill.Size = UDim2.new(a, 0, 1, 0)
+		knob.Position = UDim2.new(a, -6, 1, -20)
+		valL.Text = tostring(cfg[key]) .. (suffix or "")
+	end
+
+	local function setVal(v, fire)
+		if stepV and stepV > 0 then
+			v = math.floor(v / stepV + 0.5) * stepV
+		end
+		v = math.clamp(v, minV, maxV)
+		cfg[key] = v
+		paint()
+		if fire and cb then
+			cb(v)
+		end
+	end
+
+	local dragging = false
+	local function posToVal(x)
+		local ax = bar.AbsolutePosition.X
+		local w = math.max(bar.AbsoluteSize.X, 1)
+		local a = math.clamp((x - ax) / w, 0, 1)
+		return minV + a * (maxV - minV)
+	end
+
+	bar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			setVal(posToVal(input.Position.X), true)
+		end
+	end)
+	r.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			setVal(posToVal(input.Position.X), true)
+		end
+	end)
+	watch(UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			setVal(posToVal(input.Position.X), true)
+		end
+	end))
+	watch(UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end))
+
+	table.insert(themeHooks, function()
+		r.BackgroundColor3 = T.cd
+		l1.TextColor3 = T.tx
+		valL.TextColor3 = T.glow
+		bar.BackgroundColor3 = T.sd
+		fill.BackgroundColor3 = T.rd
+		knob.BackgroundColor3 = T.glow
+	end)
+
+	setVal(cfg[key], false)
+	return r
+end
+
+local function addCycler(page, key, title, options, cb)
+	local r = card(page, 46)
+	local l1 = mkText(r, UDim2.new(1, -182, 1, 0), UDim2.new(0, 12, 0, 0), title, 18, T.tx, true)
+	local idx = 1
+	for i, v in ipairs(options) do
+		if v == cfg[key] then
+			idx = i
+		end
+	end
+
+	local prev = Instance.new("TextButton")
+	prev.Size = UDim2.new(0, 26, 0, 26)
+	prev.Position = UDim2.new(1, -158, 0.5, -13)
+	prev.BackgroundTransparency = 1
+	prev.Text = "<"
+	prev.Font = Enum.Font.GothamBold
+	prev.TextSize = 18
+	prev.TextColor3 = T.br
+	prev.ZIndex = 9
+	prev.Parent = r
+
+	local valL = mkText(r, UDim2.new(0, 92, 1, 0), UDim2.new(1, -132, 0, 0), tostring(options[idx]), 15, T.glow, true, Enum.TextXAlignment.Center)
+
+	local nxt = Instance.new("TextButton")
+	nxt.Size = UDim2.new(0, 26, 0, 26)
+	nxt.Position = UDim2.new(1, -36, 0.5, -13)
+	nxt.BackgroundTransparency = 1
+	nxt.Text = ">"
+	nxt.Font = Enum.Font.GothamBold
+	nxt.TextSize = 18
+	nxt.TextColor3 = T.br
+	nxt.ZIndex = 9
+	nxt.Parent = r
+
+	local function show()
+		valL.Text = tostring(options[idx])
+		cfg[key] = options[idx]
+		if cb then
+			cb(cfg[key])
+		end
+	end
+
+	local function step(d)
+		idx = idx + d
+		if idx < 1 then
+			idx = #options
+		elseif idx > #options then
+			idx = 1
+		end
+		show()
+		setStatus(title .. " -> " .. tostring(cfg[key]))
+	end
+
+	prev.MouseButton1Click:Connect(function()
+		step(-1)
+	end)
+	nxt.MouseButton1Click:Connect(function()
+		step(1)
+	end)
+
+	table.insert(themeHooks, function()
+		r.BackgroundColor3 = T.cd
+		l1.TextColor3 = T.tx
+		valL.TextColor3 = T.glow
+		prev.TextColor3 = T.br
+		nxt.TextColor3 = T.br
+	end)
+
+	cfg[key] = options[idx]
+	return r
+end
+
+local function addButton(page, title, desc, cb)
+	local r = card(page, 46, true)
+	local l1 = mkText(r, UDim2.new(1, -50, 0, 20), UDim2.new(0, 12, 0, 4), title, 18, T.tx, true)
+	local l2 = mkText(r, UDim2.new(1, -50, 0, 16), UDim2.new(0, 12, 0, 25), desc or "", 13, T.sb, false)
+	local ar = mkText(r, UDim2.new(0, 20, 1, 0), UDim2.new(1, -30, 0, 0), ">", 18, T.glow, true, Enum.TextXAlignment.Center)
+
+	r.MouseButton1Click:Connect(function()
+		if cb then
+			cb()
+		end
+	end)
+
+	table.insert(themeHooks, function()
+		l1.TextColor3 = T.tx
+		l2.TextColor3 = T.sb
+		ar.TextColor3 = T.glow
+	end)
+	return r
+end
+
+local function addInput(page, key, title, placeholder, cb)
+	local r = card(page, 58)
+	local l1 = mkText(r, UDim2.new(1, -24, 0, 18), UDim2.new(0, 12, 0, 3), title, 15, T.sb, true)
+
+	local tb = Instance.new("TextBox")
+	tb.Size = UDim2.new(1, -24, 0, 26)
+	tb.Position = UDim2.new(0, 12, 0, 27)
+	tb.BackgroundColor3 = T.sd
+	tb.BackgroundTransparency = 0.1
+	tb.BorderSizePixel = 0
+	tb.Text = cfg[key] or ""
+	tb.PlaceholderText = placeholder or ""
+	tb.PlaceholderColor3 = T.sb
+	tb.TextColor3 = T.tx
+	tb.TextSize = 15
+	tb.Font = Enum.Font.GothamMedium
+	tb.ClearTextOnFocus = false
+	tb.ZIndex = 9
+	tb.Parent = r
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 6)
+
+	tb.FocusLost:Connect(function()
+		cfg[key] = tb.Text
+		if cb then
+			cb(tb.Text)
+		end
+		setStatus(title .. " -> " .. tb.Text)
+	end)
+
+	table.insert(themeHooks, function()
+		l1.TextColor3 = T.sb
+		tb.BackgroundColor3 = T.sd
+		tb.TextColor3 = T.tx
+		tb.PlaceholderColor3 = T.sb
+	end)
+	return r
+end
+
+local pageAim = newPage()
+addHeader(pageAim, "AIMBOT")
+addToggle(pageAim, "aim", "Aimbot", "РџР»Р°РІРЅРѕРµ РЅР°РІРµРґРµРЅРёРµ РєР°РјРµСЂС‹ РЅР° С†РµР»СЊ", function(v)
+	setStatus(v and "aimbot armed" or "aimbot off")
+end)
+addCycler(pageAim, "aimKey", "РљРЅРѕРїРєР°", { "E", "Q", "Mouse2", "Always" }, function(v)
+	setStatus("aim key -> " .. v)
+end)
+addSlider(pageAim, "fov", "FOV", 40, 700, 10, " px")
+addSlider(pageAim, "smooth", "РЎРіР»Р°Р¶РёРІР°РЅРёРµ", 1, 25, 1, "")
+addCycler(pageAim, "part", "Р—РѕРЅР°", { "Head", "Body" })
+addToggle(pageAim, "teamCheck", "Team Check", "РќРµ С†РµР»РёС‚СЊСЃСЏ РІ СЃРѕСЋР·РЅРёРєРѕРІ")
+addToggle(pageAim, "wallCheck", "РџСЂРѕРІРµСЂРєР° СЃС‚РµРЅ", "Raycast: РЅРµ С†РµР»РёС‚СЊСЃСЏ СЃРєРІРѕР·СЊ СЃС‚РµРЅС‹")
+addToggle(pageAim, "predict", "РџСЂРµРґСЃРєР°Р·Р°РЅРёРµ", "РЈС‡С‘С‚ РїРёРЅРіР° Рё СЃРєРѕСЂРѕСЃС‚Рё С†РµР»Рё")
+addToggle(pageAim, "showFov", "РџРѕРєР°Р·С‹РІР°С‚СЊ FOV", "РљСЂСѓРі СЂР°РґРёСѓСЃР° РЅР°РІРµРґРµРЅРёСЏ")
+
+local pageEsp = newPage()
+addHeader(pageEsp, "ESP / WALLHACK")
+addToggle(pageEsp, "esp", "ESP", "РџРѕРґСЃРІРµС‚РєР° РёРіСЂРѕРєРѕРІ РЅР° СЌРєСЂР°РЅРµ", function(v)
+	if actions.espSync then
+		actions.espSync(v)
+	end
+end)
+addToggle(pageEsp, "espBox", "Р‘РѕРєСЃС‹", "Р Р°РјРєР° РІРѕРєСЂСѓРі РјРѕРґРµР»Рё")
+addToggle(pageEsp, "espName", "РќРёРєРё", "РРјСЏ РЅР°Рґ РёРіСЂРѕРєРѕРј")
+addToggle(pageEsp, "espDist", "Р”РёСЃС‚Р°РЅС†РёСЏ", "РњРµС‚СЂС‹ РґРѕ С†РµР»Рё")
+addToggle(pageEsp, "espHealth", "Р—РґРѕСЂРѕРІСЊРµ", "РџСЂРѕС†РµРЅС‚ HP")
+addToggle(pageEsp, "espTeam", "Team Check", "РЎРєСЂС‹РІР°С‚СЊ СЃРѕСЋР·РЅРёРєРѕРІ")
+addButton(pageEsp, "РЎР±СЂРѕСЃРёС‚СЊ ESP", "РћС‡РёСЃС‚РёС‚СЊ РІСЃРµ СЂР°РјРєРё Рё РїРѕРґСЃРІРµС‚РєРё", function()
+	if actions.espReset then
+		actions.espReset()
+	end
+end)
+
+local pageSkins = newPage()
+addHeader(pageSkins, "SKIN CHANGER (LOCAL)")
+addToggle(pageSkins, "skin", "Skin Changer", "РњРµРЅСЏРµС‚ РІРёРґ РѕСЂСѓР¶РёСЏ С‚РѕР»СЊРєРѕ Сѓ С‚РµР±СЏ", function(v)
+	if actions.skinSync then
+		actions.skinSync(v)
+	end
+end)
+addCycler(pageSkins, "preset", "РџСЂРµСЃРµС‚", { "Crimson", "Emerald", "Gold", "Ice", "Void", "Chrome" }, function(v)
+	setStatus("skin -> " .. v)
+	if actions.skinSync then
+		actions.skinSync(cfg.skin)
+	end
+end)
+addInput(pageSkins, "texture", "РўРµРєСЃС‚СѓСЂР° (ID)", "РЅР°РїСЂРёРјРµСЂ 123456789", function()
+	if actions.skinSync then
+		actions.skinSync(cfg.skin)
+	end
+end)
+addButton(pageSkins, "РџСЂРёРјРµРЅРёС‚СЊ Р·Р°РЅРѕРІРѕ", "РџРµСЂРµРєСЂР°СЃРёС‚СЊ РѕСЂСѓР¶РёРµ Рё СЂСѓРєРё", function()
+	if actions.skinRefresh then
+		actions.skinRefresh()
+	end
+end)
+addButton(pageSkins, "РЎР±СЂРѕСЃРёС‚СЊ СЃРєРёРЅС‹", "Р’РµСЂРЅСѓС‚СЊ РёСЃС…РѕРґРЅС‹Р№ РІРёРґ", function()
+	if actions.skinReset then
+		actions.skinReset()
+	end
+end)
+
+--[[PART4]]
+
+local dcPage = Instance.new("Frame")
+dcPage.Size = UDim2.new(1, -76, 1, -84)
+dcPage.Position = UDim2.new(0, 68, 0, 46)
+dcPage.BackgroundColor3 = T.cd
+dcPage.BackgroundTransparency = 0.08
+dcPage.Visible = false
+dcPage.ZIndex = 6
+dcPage.Parent = f
+Instance.new("UICorner", dcPage).CornerRadius = UDim.new(0, 11)
+
+local dcPageSt = Instance.new("UIStroke")
+dcPageSt.Color = T.rd
+dcPageSt.Transparency = 0.2
+dcPageSt.Thickness = 1.2
+dcPageSt.Parent = dcPage
+
+local dcLogoHolder = Instance.new("Frame")
+dcLogoHolder.Size = UDim2.new(0, 76, 0, 60)
+dcLogoHolder.Position = UDim2.new(0.5, -38, 0, 18)
+dcLogoHolder.BackgroundTransparency = 1
+dcLogoHolder.ZIndex = 7
+dcLogoHolder.Parent = dcPage
+
+local _, dcBigParts, dcBigEyes = createDiscordLogo(dcLogoHolder, T.rd, T.cd, 8)
+
+local dcTitle = Instance.new("TextLabel")
+dcTitle.Size = UDim2.new(1, -20, 0, 28)
+dcTitle.Position = UDim2.new(0, 10, 0, 86)
+dcTitle.BackgroundTransparency = 1
+dcTitle.Text = "Shine Community вЂў Discord"
+dcTitle.TextSize = 24
+dcTitle.TextColor3 = T.tx
+dcTitle.ZIndex = 8
+dcTitle.Parent = dcPage
+applyHandwrittenFont(dcTitle, true)
+
+local dcSub = Instance.new("TextLabel")
+dcSub.Size = UDim2.new(1, -24, 0, 22)
+dcSub.Position = UDim2.new(0, 12, 0, 114)
+dcSub.BackgroundTransparency = 1
+dcSub.Text = "РћР±РЅРѕРІР»РµРЅРёСЏ СЃРєСЂРёРїС‚Р° Рё РїРѕРґРґРµСЂР¶РєР°"
+dcSub.TextSize = 17
+dcSub.TextColor3 = T.sb
+dcSub.ZIndex = 8
+dcSub.Parent = dcPage
+applyHandwrittenFont(dcSub, false)
+
+local dcUrlLabel = Instance.new("TextLabel")
+dcUrlLabel.Size = UDim2.new(1, -20, 0, 24)
+dcUrlLabel.Position = UDim2.new(0, 10, 0, 138)
+dcUrlLabel.BackgroundTransparency = 1
+dcUrlLabel.Text = DISCORD_URL
+dcUrlLabel.TextSize = 19
+dcUrlLabel.TextColor3 = T.glow
+dcUrlLabel.ZIndex = 8
+dcUrlLabel.Parent = dcPage
+applyHandwrittenFont(dcUrlLabel, true)
+
+local dcCopyBtn = Instance.new("TextButton")
+dcCopyBtn.Size = UDim2.new(0.82, 0, 0, 42)
+dcCopyBtn.Position = UDim2.new(0.09, 0, 1, -54)
+dcCopyBtn.BackgroundColor3 = T.rd
+dcCopyBtn.Text = "РЎРєРѕРїРёСЂРѕРІР°С‚СЊ СЃСЃС‹Р»РєСѓ РЅР° Discord"
+dcCopyBtn.TextSize = 20
+dcCopyBtn.TextColor3 = Color3.new(1, 1, 1)
+dcCopyBtn.ZIndex = 9
+dcCopyBtn.Parent = dcPage
+applyHandwrittenFont(dcCopyBtn, true)
+Instance.new("UICorner", dcCopyBtn).CornerRadius = UDim.new(0, 9)
+
+local function copyDiscordLink()
+	if setclipboard then
+		pcall(setclipboard, DISCORD_URL)
+	elseif toclipboard then
+		pcall(toclipboard, DISCORD_URL)
+	end
+	setStatus("СЃСЃС‹Р»РєР° СЃРєРѕРїРёСЂРѕРІР°РЅР°! (Ctrl+V)")
+	dcCopyBtn.Text = "РЎСЃС‹Р»РєР° СЃРєРѕРїРёСЂРѕРІР°РЅР°!"
+	task.delay(1.5, function()
+		if dcCopyBtn and dcCopyBtn.Parent then
+			dcCopyBtn.Text = "РЎРєРѕРїРёСЂРѕРІР°С‚СЊ СЃСЃС‹Р»РєСѓ РЅР° Discord"
+		end
+	end)
+end
+dcCopyBtn.MouseButton1Click:Connect(copyDiscordLink)
+
+local pageSet = newPage()
+addToggle(pageSet, "afk", "Anti-AFK", "Р—Р°С‰РёС‚Р° РѕС‚ РєРёРєР° Р·Р° Р±РµР·РґРµР№СЃС‚РІРёРµ")
+
+local themeHeader = addHeader(pageSet, "РћР¤РћР РњР›Р•РќРР•")
+themeHeader.LayoutOrder = 50
+
+local themeBtns = {}
+local themeOrder = { "crimson", "newyear", "violet", "emerald" }
+for i, tKey in ipairs(themeOrder) do
+	local th = THEMES[tKey]
+	local tb = Instance.new("TextButton")
+	tb.Size = UDim2.new(1, 0, 0, 48)
+	tb.BackgroundColor3 = T.cd
+	tb.BackgroundTransparency = 0.08
+	tb.Text = ""
+	tb.AutoButtonColor = false
+	tb.LayoutOrder = 50 + i
+	tb.ZIndex = 7
+	tb.Parent = pageSet
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 9)
+
+	local tSt = Instance.new("UIStroke")
+	tSt.Color = T.br
+	tSt.Transparency = 0.35
+	tSt.Parent = tb
+
+	local previewDot = Instance.new("Frame")
+	previewDot.Size = UDim2.new(0, 16, 0, 16)
+	previewDot.Position = UDim2.new(0, 12, 0.5, -8)
+	previewDot.BackgroundColor3 = th.rd
+	previewDot.ZIndex = 8
+	previewDot.Parent = tb
+	Instance.new("UICorner", previewDot).CornerRadius = UDim.new(1, 0)
+
+	local tLbl = mkText(tb, UDim2.new(1, -110, 1, 0), UDim2.new(0, 36, 0, 0), th.name, 19, T.tx, true)
+
+	local tBadge = mkText(tb, UDim2.new(0, 65, 1, 0), UDim2.new(1, -75, 0, 0), "SELECT", 11, T.sb, true, Enum.TextXAlignment.Right)
+	tBadge.Font = Enum.Font.GothamBold
+
+	themeBtns[tKey] = { btn = tb, st = tSt, lbl = tLbl, badge = tBadge }
+
+	tb.MouseButton1Click:Connect(function()
+		applyTheme(tKey)
+		setStatus("theme -> " .. th.name)
+	end)
+end
+
+local tabs = {}
+local function addTab(id, yPos, iconFn, page)
+	local btn, st = makeSideTab(yPos)
+	local parts, subs = iconFn(btn)
+	tabs[id] = { id = id, y = yPos, btn = btn, st = st, parts = parts, sub = subs, page = page }
+	btn.MouseButton1Click:Connect(function()
+		switchTab(id)
+	end)
+end
+
+local function createAimIcon(parent)
+	local z = 7
+	local wrap = Instance.new("Frame")
+	wrap.Size = UDim2.new(0, 20, 0, 20)
+	wrap.Position = UDim2.new(0.5, -10, 0.5, -10)
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = z
+	wrap.Parent = parent
+
+	local v = Instance.new("Frame")
+	v.Size = UDim2.new(0, 3, 0, 16)
+	v.Position = UDim2.new(0.5, -1.5, 0, 2)
+	v.BackgroundColor3 = T.tx
+	v.BorderSizePixel = 0
+	v.ZIndex = z
+	v.Parent = wrap
+	Instance.new("UICorner", v).CornerRadius = UDim.new(1, 0)
+
+	local h = Instance.new("Frame")
+	h.Size = UDim2.new(0, 16, 0, 3)
+	h.Position = UDim2.new(0, 2, 0.5, -1.5)
+	h.BackgroundColor3 = T.tx
+	h.BorderSizePixel = 0
+	h.ZIndex = z
+	h.Parent = wrap
+	Instance.new("UICorner", h).CornerRadius = UDim.new(1, 0)
+
+	local c = Instance.new("Frame")
+	c.Size = UDim2.new(0, 6, 0, 6)
+	c.Position = UDim2.new(0.5, -3, 0.5, -3)
+	c.BackgroundColor3 = T.glow
+	c.BorderSizePixel = 0
+	c.ZIndex = z + 1
+	c.Parent = wrap
+	Instance.new("UICorner", c).CornerRadius = UDim.new(1, 0)
+
+	return { v, h, c }, {}
+end
+
+local function createEyeIcon(parent)
+	local z = 7
+	local wrap = Instance.new("Frame")
+	wrap.Size = UDim2.new(0, 22, 0, 22)
+	wrap.Position = UDim2.new(0.5, -11, 0.5, -11)
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = z
+	wrap.Parent = parent
+
+	local outer = Instance.new("Frame")
+	outer.Size = UDim2.new(0, 22, 0, 13)
+	outer.Position = UDim2.new(0, 0, 0.5, -6.5)
+	outer.BackgroundColor3 = T.tx
+	outer.BorderSizePixel = 0
+	outer.ZIndex = z
+	outer.Parent = wrap
+	Instance.new("UICorner", outer).CornerRadius = UDim.new(1, 0)
+
+	local pupil = Instance.new("Frame")
+	pupil.Size = UDim2.new(0, 7, 0, 7)
+	pupil.Position = UDim2.new(0.5, -3.5, 0.5, -3.5)
+	pupil.BackgroundColor3 = T.sd
+	pupil.BorderSizePixel = 0
+	pupil.ZIndex = z + 1
+	pupil.Parent = wrap
+	Instance.new("UICorner", pupil).CornerRadius = UDim.new(1, 0)
+
+	return { outer }, { pupil }
+end
+
+local function createBrushIcon(parent)
+	local z = 7
+	local wrap = Instance.new("Frame")
+	wrap.Size = UDim2.new(0, 20, 0, 20)
+	wrap.Position = UDim2.new(0.5, -10, 0.5, -10)
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = z
+	wrap.Parent = parent
+
+	local handle = Instance.new("Frame")
+	handle.Size = UDim2.new(0, 4, 0, 13)
+	handle.Position = UDim2.new(0.5, -2, 0, 1)
+	handle.Rotation = -35
+	handle.BackgroundColor3 = T.tx
+	handle.BorderSizePixel = 0
+	handle.ZIndex = z
+	handle.Parent = wrap
+	Instance.new("UICorner", handle).CornerRadius = UDim.new(1, 0)
+
+	local tip = Instance.new("Frame")
+	tip.Size = UDim2.new(0, 9, 0, 9)
+	tip.Position = UDim2.new(0.5, -7, 0.5, 0)
+	tip.Rotation = -35
+	tip.BackgroundColor3 = T.glow
+	tip.BorderSizePixel = 0
+	tip.ZIndex = z + 1
+	tip.Parent = wrap
+	Instance.new("UICorner", tip).CornerRadius = UDim.new(0, 3)
+
+	return { handle, tip }, {}
+end
+
+local function discordIcon(parent)
+	local _, parts, eyes = createDiscordLogo(parent, T.tx, T.sd, 7)
+	return parts, eyes
+end
+
+local function settingsIcon(parent)
+	local parts, hole = createSettingsLogo(parent, T.tx, T.sd, 7)
+	return parts, { hole }
+end
+
+addTab("aim", 52, createAimIcon, pageAim)
+addTab("esp", 94, createEyeIcon, pageEsp)
+addTab("skins", 136, createBrushIcon, pageSkins)
+addTab("discord", 178, discordIcon, dcPage)
+addTab("settings", 220, settingsIcon, pageSet)
+
+function switchTab(id)
+	if not tabs[id] then
+		return
+	end
+	activeTab = id
+	for key, v in pairs(tabs) do
+		local sel = (key == id)
+		v.page.Visible = sel and (mode ~= "collapsed")
+		v.btn.BackgroundColor3 = sel and T.cdOn or T.cd
+		v.st.Color = sel and T.rd or T.br
+		for _, part in ipairs(v.parts) do
+			part.BackgroundColor3 = sel and T.glow or T.tx
+		end
+		for _, part in ipairs(v.sub) do
+			part.BackgroundColor3 = T.sd
+		end
+	end
+	TweenService:Create(tabIndicator, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0, 2, 0, tabs[id].y + 7)
+	}):Play()
+end
+
+function applyTheme(themeKey)
+	curThemeKey = themeKey
+	T = THEMES[themeKey]
+	f.BackgroundColor3 = T.bg
+	fGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, T.g1),
+		ColorSequenceKeypoint.new(0.5, T.bg),
+		ColorSequenceKeypoint.new(1, T.g2)
+	})
+	borderGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, T.glow),
+		ColorSequenceKeypoint.new(0.35, T.rd),
+		ColorSequenceKeypoint.new(0.7, T.bg),
+		ColorSequenceKeypoint.new(1, T.glow)
+	})
+	snowDecor.Visible = T.snow
+	topLine.BackgroundColor3 = T.rd
+	sd.BackgroundColor3 = T.sd
+	sdLine.BackgroundColor3 = T.rd
+	lgBox.BackgroundColor3 = T.cdOn
+	lgSt.Color = T.rd
+	lg.TextColor3 = T.glow
+	tabIndicator.BackgroundColor3 = T.glow
+	dot.BackgroundColor3 = T.glow
+	tl.TextColor3 = T.tx
+	badgeFrame.BackgroundColor3 = T.cdOn
+	badgeSt.Color = T.rd
+	badgeTxt.TextColor3 = T.glow
+	stL.TextColor3 = T.sb
+	userTag.TextColor3 = T.glow
+	fovStroke.Color = T.glow
+
+	for _, item in ipairs(topBtns) do
+		item.btn.BackgroundColor3 = T.cd
+		item.st.Color = T.br
+	end
+	colBtn.TextColor3 = T.tx
+	szBtn.TextColor3 = T.tx
+	xb.TextColor3 = T.rd
+
+	dcPage.BackgroundColor3 = T.cd
+	dcPageSt.Color = T.rd
+	for _, p in ipairs(dcBigParts) do
+		p.BackgroundColor3 = T.rd
+	end
+	for _, e in ipairs(dcBigEyes) do
+		e.BackgroundColor3 = T.cd
+	end
+	dcTitle.TextColor3 = T.tx
+	dcSub.TextColor3 = T.sb
+	dcUrlLabel.TextColor3 = T.glow
+	dcCopyBtn.BackgroundColor3 = T.rd
+
+	for key, tb in pairs(themeBtns) do
+		local sel = (key == themeKey)
+		tb.btn.BackgroundColor3 = sel and T.cdOn or T.cd
+		tb.st.Color = sel and T.glow or T.br
+		tb.lbl.TextColor3 = sel and T.glow or T.tx
+		tb.badge.Text = sel and "ACTIVE" or "SELECT"
+		tb.badge.TextColor3 = sel and T.glow or T.sb
+	end
+
+	for _, fn in ipairs(themeHooks) do
+		pcall(fn)
+	end
+	switchTab(activeTab)
+end
+
+function applyWin(m)
+	mode = m
+	local visW = (m ~= "collapsed")
+	for _, v in pairs(tabs) do
+		v.page.Visible = visW and (activeTab == v.id)
+		v.btn.Visible = visW
+	end
+	stL.Visible = visW
+	userTag.Visible = visW
+	dot.Visible = visW
+	tabIndicator.Visible = visW
+	topLine.Visible = visW
+	colBtn.Text = visW and "-" or "+"
+	if m == "collapsed" then
+		TweenService:Create(f, TweenInfo.new(0.22), {
+			Size = UDim2.new(f.Size.X.Scale, f.Size.X.Offset, 0, 40)
+		}):Play()
+	elseif m == "full" then
+		prevMode = "full"
+		TweenService:Create(f, TweenInfo.new(0.25), {
+			Size = fullSz,
+			Position = fullPos
+		}):Play()
+	else
+		prevMode = "mini"
+		TweenService:Create(f, TweenInfo.new(0.25), {
+			Size = miniSz,
+			Position = miniPos
+		}):Play()
+	end
+end
+
+watch(colBtn.MouseButton1Click:Connect(function()
+	if mode == "collapsed" then
+		applyWin(prevMode)
+	else
+		applyWin("collapsed")
+	end
+end))
+watch(szBtn.MouseButton1Click:Connect(function()
+	if mode == "full" then
+		applyWin("mini")
+	else
+		applyWin("full")
+	end
+end))
+
+--[[PART5]]
+
+local DrawingLib = nil
+do
+	local d = rawget(_G, "Drawing")
+	if d then
+		local ok = pcall(function()
+			local o = d.new("Square")
+			o.Visible = false
+			if o.Remove then
+				o:Remove()
+			elseif o.Destroy then
+				o:Destroy()
+			end
+		end)
+		if ok then
+			DrawingLib = d
+		end
+	end
+end
+
+local espCache = {}
+
+local function espDestroy(v)
+	if not v then
+		return
+	end
+	if v.mode == "drawing" then
+		for _, key in ipairs({ "box", "hpBg", "hp", "name", "info" }) do
+			local o = v[key]
+			if o then
+				pcall(function()
+					if o.Remove then
+						o:Remove()
+					elseif o.Destroy then
+						o:Destroy()
+					end
+				end)
+			end
+		end
+	else
+		if v.hl then
+			pcall(function()
+				v.hl:Destroy()
+			end)
+		end
+		if v.gui then
+			pcall(function()
+				v.gui:Destroy()
+			end)
+		end
+	end
+end
+
+local function espClear()
+	for p, v in pairs(espCache) do
+		espDestroy(v)
+		espCache[p] = nil
+	end
+end
+
+local function espBuildDrawing()
+	local v = { mode = "drawing" }
+
+	local function mk(kind, props)
+		local o = DrawingLib.new(kind)
+		for k, val in pairs(props) do
+			o[k] = val
+		end
+		o.Visible = false
+		return o
+	end
+
+	v.box = mk("Square", { Thickness = 1.2, Filled = false, Transparency = 1 })
+	v.hpBg = mk("Square", { Thickness = 1, Filled = true, Transparency = 0.45 })
+	v.hp = mk("Square", { Thickness = 1, Filled = true })
+	v.name = mk("Text", { Center = true, Outline = true, Size = 14 })
+	v.info = mk("Text", { Center = true, Outline = true, Size = 13 })
+	return v
+end
+
+local function espBuildFallback(char, head)
+	local v = { mode = "gui", char = char }
+
+	local hl = Instance.new("Highlight")
+	hl.Name = "ShineESP"
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.FillTransparency = 0.6
+	hl.OutlineTransparency = 0
+	hl.OutlineColor = Color3.new(0, 0, 0)
+	hl.Parent = char
+	v.hl = hl
+
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "ShineESPGui"
+	bb.AlwaysOnTop = true
+	bb.Size = UDim2.new(0, 170, 0, 42)
+	bb.StudsOffset = Vector3.new(0, 2.6, 0)
+	bb.Adornee = head
+	bb.Parent = playerGui
+	v.gui = bb
+
+	local nm = Instance.new("TextLabel")
+	nm.Size = UDim2.new(1, 0, 0, 22)
+	nm.BackgroundTransparency = 1
+	nm.Text = ""
+	nm.TextSize = 14
+	nm.Font = Enum.Font.GothamBold
+	nm.TextColor3 = Color3.new(1, 1, 1)
+	nm.TextStrokeTransparency = 0.3
+	nm.Parent = bb
+	v.name = nm
+
+	local inf = Instance.new("TextLabel")
+	inf.Size = UDim2.new(1, 0, 0, 18)
+	inf.Position = UDim2.new(0, 0, 0, 22)
+	inf.BackgroundTransparency = 1
+	inf.Text = ""
+	inf.TextSize = 12
+	inf.Font = Enum.Font.GothamMedium
+	inf.TextColor3 = Color3.fromRGB(255, 255, 255)
+	inf.TextStrokeTransparency = 0.3
+	inf.Parent = bb
+	v.info = inf
+
+	return v
+end
+
+local function espUpdate()
+	for p, v in pairs(espCache) do
+		if not cfg.esp or not p.Parent then
+			espDestroy(v)
+			espCache[p] = nil
+		end
+	end
+	if not cfg.esp then
+		return
+	end
+	local cam = ws.CurrentCamera
+	if not cam then
+		return
+	end
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= lp then
+			local char = p.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local head = char and char:FindFirstChild("Head")
+			local teammate = (lp.Team and p.Team and lp.Team == p.Team)
+			local show = char and hum and hum.Health > 0 and head and not (cfg.espTeam and teammate)
+			local v = espCache[p]
+
+			if not show then
+				if v then
+					espDestroy(v)
+					espCache[p] = nil
+				end
+			else
+				if not v then
+					if DrawingLib then
+						v = espBuildDrawing()
+					else
+						v = espBuildFallback(char, head)
+					end
+					espCache[p] = v
+				elseif v.mode == "gui" and v.char ~= char then
+					espDestroy(v)
+					v = espBuildFallback(char, head)
+					espCache[p] = v
+				end
+
+				local col = T.glow
+				if p.Team and p.Team.TeamColor then
+					col = p.Team.TeamColor.Color
+				end
+				local hp = 1
+				if hum and hum.MaxHealth > 0 then
+					hp = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+				end
+				local dist = 0
+				pcall(function()
+					dist = math.floor((char:GetPivot().Position - cam.CFrame.Position).Magnitude)
+				end)
+
+				if v.mode == "gui" then
+					v.hl.FillColor = col
+					v.hl.Enabled = cfg.espBox
+					v.name.Visible = cfg.espName
+					v.name.Text = p.Name
+					local bits = {}
+					if cfg.espDist then
+						table.insert(bits, dist .. "m")
+					end
+					if cfg.espHealth then
+						table.insert(bits, math.floor(hp * 100) .. "%")
+					end
+					v.info.Text = table.concat(bits, "  |  ")
+					v.info.Visible = #bits > 0
+					v.gui.Enabled = (cfg.espName or #bits > 0)
+				else
+					local drawn = false
+					local minX, minY = math.huge, math.huge
+					local maxX, maxY = -math.huge, -math.huge
+					local ok, bbcf, bbsz = pcall(function()
+						return char:GetBoundingBox()
+					end)
+					if ok and bbcf and bbsz then
+						local hx, hy, hz = bbsz.X / 2, bbsz.Y / 2, bbsz.Z / 2
+						local corners = {
+							Vector3.new(-hx, hy, -hz), Vector3.new(hx, hy, -hz),
+							Vector3.new(-hx, hy, hz), Vector3.new(hx, hy, hz),
+							Vector3.new(-hx, -hy, -hz), Vector3.new(hx, -hy, -hz),
+							Vector3.new(-hx, -hy, hz), Vector3.new(hx, -hy, hz)
+						}
+						for _, off in ipairs(corners) do
+							local sp, onScreen = cam:WorldToViewportPoint(bbcf * off)
+							if onScreen and sp.Z > 0 then
+								drawn = true
+								minX = math.min(minX, sp.X)
+								minY = math.min(minY, sp.Y)
+								maxX = math.max(maxX, sp.X)
+								maxY = math.max(maxY, sp.Y)
+							end
+						end
+					end
+
+					if drawn and (maxX - minX) > 1 and (maxY - minY) > 1 then
+						local w = maxX - minX
+						local hgt = maxY - minY
+						v.box.Color = col
+						v.box.Position = Vector2.new(minX, minY)
+						v.box.Size = Vector2.new(w, hgt)
+						v.box.Visible = cfg.espBox
+
+						v.hpBg.Color = Color3.fromRGB(15, 15, 15)
+						v.hpBg.Position = Vector2.new(minX, minY - 5)
+						v.hpBg.Size = Vector2.new(w, 3)
+						v.hpBg.Visible = cfg.espHealth
+						v.hp.Color = Color3.fromHSV(0.33 * hp, 1, 1)
+						v.hp.Position = Vector2.new(minX, minY - 5)
+						v.hp.Size = Vector2.new(w * hp, 3)
+						v.hp.Visible = cfg.espHealth
+
+						v.name.Color = col
+						v.name.Text = p.Name
+						v.name.Position = Vector2.new(minX + w * 0.5, minY - 22)
+						v.name.Visible = cfg.espName
+
+						local bits = {}
+						if cfg.espDist then
+							table.insert(bits, dist .. "m")
+						end
+						if cfg.espHealth then
+							table.insert(bits, math.floor(hp * 100) .. "%")
+						end
+						v.info.Color = Color3.new(1, 1, 1)
+						v.info.Text = table.concat(bits, "  |  ")
+						v.info.Position = Vector2.new(minX + w * 0.5, maxY + 2)
+						v.info.Visible = #bits > 0
+					else
+						v.box.Visible = false
+						v.hpBg.Visible = false
+						v.hp.Visible = false
+						v.name.Visible = false
+						v.info.Visible = false
+					end
+				end
+			end
+		end
+	end
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+local function hasLos(cam, part, char)
+	local filter = { lp.Character }
+	if char then
+		table.insert(filter, char)
+	end
+	rayParams.FilterDescendantsInstances = filter
+	local origin = cam.CFrame.Position
+	local res = ws:Raycast(origin, part.Position - origin, rayParams)
+	return res == nil
+end
+
+local function getAimTarget()
+	local cam = ws.CurrentCamera
+	if not cam then
+		return nil
+	end
+	local vp = cam.ViewportSize
+	local center = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+	local best, bestD = nil, math.max(cfg.fov, 1)
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= lp then
+			local char = p.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if char and hum and hum.Health > 0 then
+				local teammate = (lp.Team and p.Team and lp.Team == p.Team)
+				if not (cfg.teamCheck and teammate) then
+					local part
+					if cfg.part == "Head" then
+						part = char:FindFirstChild("Head")
+					end
+					if not part then
+						part = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
+					end
+					if part then
+						local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+						if onScreen and sp.Z > 0 then
+							local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+							if d < bestD then
+								if not cfg.wallCheck or hasLos(cam, part, char) then
+									bestD = d
+									best = { pos = part.Position, vel = part.AssemblyLinearVelocity or Vector3.new() }
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+local aimHeld = false
+local function aimActive()
+	if not cfg.aim then
+		return false
+	end
+	if cfg.aimKey == "Always" then
+		return true
+	end
+	return aimHeld
+end
+
+local function aimStep(dt)
+	fovRing.Visible = cfg.aim and cfg.showFov
+	if not cfg.aim then
+		return
+	end
+	local fov = math.max(cfg.fov, 20)
+	fovRing.Size = UDim2.new(0, fov * 2, 0, fov * 2)
+	if not aimActive() then
+		return
+	end
+	local t = getAimTarget()
+	local cam = ws.CurrentCamera
+	if not t or not cam then
+		return
+	end
+	local target = t.pos
+	if cfg.predict then
+		local ping = 0
+		pcall(function()
+			ping = lp:GetNetworkPing() or 0
+		end)
+		target = target + t.vel * ping
+	end
+	local alpha = 1 - math.exp(-dt * (30 / math.max(cfg.smooth, 1)))
+	cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, target), math.clamp(alpha, 0, 1))
+end
+
+local SKIN_PRESETS = {
+	Crimson = { Color3.fromRGB(235, 34, 44), Enum.Material.Neon },
+	Emerald = { Color3.fromRGB(42, 210, 130), Enum.Material.Neon },
+	Gold = { Color3.fromRGB(255, 200, 60), Enum.Material.Metal },
+	Ice = { Color3.fromRGB(180, 235, 255), Enum.Material.Glass },
+	Void = { Color3.fromRGB(120, 60, 190), Enum.Material.ForceField },
+	Chrome = { Color3.fromRGB(225, 225, 235), Enum.Material.Metal }
+}
+
+local skinBackup = {}
+
+local function skinRoots()
+	local roots = {}
+	local ch = lp.Character
+	if ch then
+		for _, d in ipairs(ch:GetDescendants()) do
+			if d:IsA("Tool") then
+				table.insert(roots, d)
+			end
+		end
+	end
+	local bp = lp:FindFirstChild("Backpack")
+	if bp then
+		for _, d in ipairs(bp:GetDescendants()) do
+			if d:IsA("Tool") then
+				table.insert(roots, d)
+			end
+		end
+	end
+	local cam = ws.CurrentCamera
+	if cam then
+		table.insert(roots, cam)
+	end
+	return roots
+end
+
+local function skinApply()
+	if not cfg.skin then
+		return
+	end
+	local preset = SKIN_PRESETS[cfg.preset]
+	local tex = ""
+	local raw = tostring(cfg.texture or "")
+	raw = raw:gsub("%D", "")
+	if raw ~= "" then
+		tex = "rbxassetid://" .. raw
+	end
+
+	for _, root in ipairs(skinRoots()) do
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") then
+				if not skinBackup[d] then
+					skinBackup[d] = { c = d.Color, m = d.Material }
+				end
+				if preset then
+					pcall(function()
+						d.Color = preset[1]
+						d.Material = preset[2]
+					end)
+				end
+			elseif d:IsA("Decal") or d:IsA("Texture") then
+				if tex ~= "" then
+					if not skinBackup[d] then
+						skinBackup[d] = { t = d.Texture }
+					end
+					pcall(function()
+						d.Texture = tex
+					end)
+				end
+			end
+		end
+	end
+end
+
+local function skinRestore()
+	for inst, data in pairs(skinBackup) do
+		pcall(function()
+			if inst.Parent then
+				if data.c ~= nil then
+					inst.Color = data.c
+					inst.Material = data.m
+				end
+				if data.t ~= nil then
+					inst.Texture = data.t
+				end
+			end
+		end)
+	end
+	skinBackup = {}
+end
+
+actions.espSync = function(on)
+	setStatus(on and "esp on" or "esp off")
+end
+actions.espReset = function()
+	cfg.esp = false
+	if toggleRefreshers.esp then
+		toggleRefreshers.esp()
+	end
+	espClear()
+	setStatus("esp off")
+end
+actions.skinSync = function(on)
+	if on then
+		skinApply()
+		setStatus("skin -> " .. cfg.preset)
+	else
+		skinRestore()
+		setStatus("skin restored")
+	end
+end
+actions.skinRefresh = function()
+	skinApply()
+	setStatus("skin refresh")
+end
+actions.skinReset = function()
+	cfg.skin = false
+	skinRestore()
+	if toggleRefreshers.skin then
+		toggleRefreshers.skin()
+	end
+	setStatus("skin restored")
+end
+
+watch(UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt then
+		if s.Parent then
+			f.Visible = not f.Visible
+		end
+		return
+	end
+	if cfg.aimKey == "Mouse2" then
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			aimHeld = true
+		end
+	elseif cfg.aimKey ~= "Always" then
+		local kc = Enum.KeyCode[cfg.aimKey]
+		if kc and input.KeyCode == kc then
+			aimHeld = true
+		end
+	end
+end))
+
+watch(UserInputService.InputEnded:Connect(function(input)
+	if cfg.aimKey == "Mouse2" then
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			aimHeld = false
+		end
+	elseif cfg.aimKey ~= "Always" then
+		local kc = Enum.KeyCode[cfg.aimKey]
+		if kc and input.KeyCode == kc then
+			aimHeld = false
+		end
+	end
+end))
+
+watch(lp.Idled:Connect(function()
+	if cfg.afk then
+		pcall(function()
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new())
+		end)
+	end
+end))
+
+watch(lp.CharacterAdded:Connect(function()
+	task.wait(1)
+	if cfg.skin then
+		skinApply()
+	end
+end))
+
+local unload
+unload = function()
+	cfg.aim = false
+	cfg.esp = false
+	cfg.skin = false
+	aimHeld = false
+	espClear()
+	skinRestore()
+	for _, c in ipairs(conns) do
+		pcall(function()
+			c:Disconnect()
+		end)
+	end
+	conns = {}
+	if fovGui then
+		fovGui:Destroy()
+	end
+	if s then
+		s:Destroy()
+	end
+end
+
+watch(xb.MouseButton1Click:Connect(function()
+	if s and s.Parent then
+		f.Visible = false
+		playSplash("Р‘С‹Р» СЂР°Рґ РІСЃС‚СЂРµС‡Рµ)", unload)
+	end
+end))
+
+task.spawn(function()
+	while s and s.Parent do
+		if cfg.skin then
+			skinApply()
+		end
+		task.wait(2)
+	end
+end)
+
+watch(RunService.RenderStepped:Connect(function(dt)
+	if not s or not s.Parent then
+		return
+	end
+	borderGrad.Rotation = (borderGrad.Rotation + dt * 45) % 360
+	dot.BackgroundTransparency = 0.2 + math.abs(math.sin(tick() * 2.5)) * 0.55
+	espUpdate()
+	aimStep(dt)
+end))
+
+applyTheme("crimson")
+switchTab("aim")
+
+playSplash("shine | Strike Force", function()
+	if s and s.Parent then
+		f.Visible = true
+		switchTab("aim")
+	end
+end)
+
